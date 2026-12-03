@@ -181,8 +181,33 @@ export async function generateSite(siteId: string): Promise<Result> {
   } catch (e) {
     console.error('generateSite error:', e)
     await prisma.site.update({ where: { id: siteId }, data: { status: 'ERROR' } })
-    return { success: false, error: 'Erro ao gerar site com IA. Tente novamente.' }
+    return { success: false, error: describeGenerateError(e) }
   }
+}
+
+// O erro real da IA ficava escondido atrás de uma mensagem genérica, o que
+// tornava impossível distinguir "faltou crédito" de "chave errada" ou
+// "timeout". Traduzimos as falhas conhecidas da API da Anthropic para um
+// texto que diz o que fazer.
+function describeGenerateError(e: unknown): string {
+  const status = typeof e === 'object' && e !== null && 'status' in e ? Number((e as { status: unknown }).status) : null
+  const raw = e instanceof Error ? e.message : String(e)
+
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return 'ANTHROPIC_API_KEY não está configurada no ambiente. Adicione a chave nas variáveis da Vercel e refaça o deploy.'
+  }
+  if (status === 401) return 'Chave da API da Anthropic inválida ou revogada (401). Gere uma nova chave e atualize ANTHROPIC_API_KEY.'
+  if (status === 403) return 'Chave da API da Anthropic sem permissão (403). Verifique a organização/workspace da chave.'
+  if (status === 400 && /credit|balance/i.test(raw)) {
+    return 'Sem crédito na conta da Anthropic. Adicione crédito em console.anthropic.com > Billing.'
+  }
+  if (status === 429) return 'Limite de uso da Anthropic atingido (429) — pode ser rate limit ou crédito/limite de gasto esgotado. Veja Billing e Limits no console.'
+  if (status === 404 && /model/i.test(raw)) return 'Modelo indisponível para esta chave (404). Confira o nome do modelo e o acesso da conta.'
+  if (status !== null && status >= 500) return 'A API da Anthropic falhou temporariamente (' + status + '). Tente novamente em alguns minutos.'
+  if (/timed? ?out|ETIMEDOUT|aborted/i.test(raw)) {
+    return 'A geração passou do tempo limite da função serverless. Tente novamente; se repetir, o site tem conteúdo demais para uma única geração.'
+  }
+  return 'Erro ao gerar site com IA: ' + raw.slice(0, 300)
 }
 
 export async function publishSite(siteId: string): Promise<Result<{ url: string }>> {
