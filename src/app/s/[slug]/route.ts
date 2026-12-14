@@ -243,6 +243,11 @@ export async function GET(
         // sem precisar regerar.
         + '#hero .hero-content{margin-left:0 !important;margin-right:auto !important;padding-left:6vw !important;max-width:680px !important}'
         + '#hero .hero-tags{display:none !important}'
+        // Muitas fotos de hero são verticais (retrato). Com object-position:top
+        // numa tela larga, o enquadramento fica só no teto/parede e as pessoas
+        // saem da área visível. No desktop centraliza; no mobile (tela alta e
+        // estreita) 'top' continua sendo o melhor enquadramento.
+        + '@media (min-width:769px){#hero .hero-img{object-position:center !important}}'
       : ''
     const fix = `<style id="bethel-fix">${headerRule}${headerLimpo}${alturaHeader}header img{height:${logoHeight}px !important;width:auto !important}footer img{height:${logoHeight}px !important;width:auto !important}.service-icon,.service-card .icon,.service-card .card-icon,.servico-icon{display:none !important}a[href*="wa.me"] svg,a[href*="wa.me"] svg *{pointer-events:none !important}#espaco img{aspect-ratio:auto !important;height:auto !important;object-fit:contain !important}#servicos img,.service-card img{object-fit:contain !important;height:180px !important;width:100% !important;background:#f7f7f7 !important;padding:8px !important}#servicos,#servicos *{text-align:center !important}.btn-cta{display:block !important;width:fit-content !important;max-width:100% !important;margin-left:auto !important;margin-right:auto !important}${RESULTADOS_CAROUSEL_CSS}</style>`
     html = html.replace('</head>', `${fix}</head>`)

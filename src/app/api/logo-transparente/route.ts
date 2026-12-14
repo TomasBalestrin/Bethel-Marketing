@@ -41,14 +41,33 @@ export async function GET(req: NextRequest) {
       return [data[i], data[i + 1], data[i + 2]] as const
     }
 
-    // A cor de fundo é a dos cantos. Se os quatro não combinarem, a imagem não
-    // tem fundo chapado e mexer nela faria estrago.
-    const cantos = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)]
-    const [r0, g0, b0] = cantos[0]
-    const uniforme = cantos.every(
-      ([r, g, b]) => Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) < 18
-    )
-    if (!uniforme) return NextResponse.redirect(url)
+    // A cor de fundo vem da MEDIANA das bordas, não dos 4 cantos: logos
+    // escaneadas costumam ter um pixel sujo (sombra, borda de scanner) num
+    // canto só, e exigir que os 4 batessem fazia a rota desistir de logos de
+    // fundo branco perfeitamente tratáveis — devolvendo o JPEG com o retângulo
+    // branco sobre o hero. A mediana ignora esses pontos isolados.
+    const amostras: (readonly [number, number, number])[] = []
+    const passo = Math.max(1, Math.floor(Math.min(w, h) / 150))
+    for (let x = 0; x < w; x += passo) {
+      amostras.push(px(x, 0))
+      amostras.push(px(x, h - 1))
+    }
+    for (let y = 0; y < h; y += passo) {
+      amostras.push(px(0, y))
+      amostras.push(px(w - 1, y))
+    }
+    const mediana = (canal: 0 | 1 | 2) => {
+      const vals = amostras.map((a) => a[canal]).sort((a, b) => a - b)
+      return vals[Math.floor(vals.length / 2)]
+    }
+    const [r0, g0, b0] = [mediana(0), mediana(1), mediana(2)]
+
+    // Fundo chapado = a maioria da borda é dessa cor. Um fundo de foto ou
+    // degradê não passa neste teste, e aí a imagem é devolvida intacta.
+    const foraDoFundo = amostras.filter(
+      ([r, g, b]) => Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) >= 18
+    ).length
+    if (foraDoFundo / amostras.length > 0.2) return NextResponse.redirect(url)
 
     // Pinta de transparente tudo que for parecido com a cor de fundo.
     for (let i = 0; i < data.length; i += ch) {
