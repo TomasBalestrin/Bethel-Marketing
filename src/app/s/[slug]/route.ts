@@ -194,6 +194,12 @@ export async function GET(
     // com "position: sticky" a detecção falhava e a barra voltava a ser pintada
     // sólida por baixo, tapando a logo sobre a foto.
     const headerTransparente = /\.scrolled\b/i.test(html) || /hero-overlay/i.test(html)
+
+    // Hero novo (duas colunas no desktop: texto à esquerda, foto à direita).
+    // Detecta pelo grid-template-columns aplicado ao #hero dentro do media
+    // query de desktop — marca que o site NÃO precisa dos remendos do hero
+    // antigo, que ali só atrapalhariam.
+    const heroDuasColunas = /#hero\s*\{[^}]*grid-template-columns/i.test(html)
     const alvoHeader = headerTransparente
       ? 'header.scrolled,header.scrolled .header-inner'
       : 'header,header .header-inner'
@@ -241,13 +247,18 @@ export async function GET(
         // Sites gerados antes do ajuste trazem o texto do hero centralizado
         // (margin:0 auto) e os chips de serviços. Corrige ambos ao servir,
         // sem precisar regerar.
-        + '#hero .hero-content{margin-left:0 !important;margin-right:auto !important;padding-left:6vw !important;max-width:680px !important}'
+        + '#hero .hero-content{margin-left:0 !important;margin-right:auto !important}'
         + '#hero .hero-tags{display:none !important}'
-        // Muitas fotos de hero são verticais (retrato). Com object-position:top
-        // numa tela larga, o enquadramento fica só no teto/parede e as pessoas
-        // saem da área visível. No desktop centraliza; no mobile (tela alta e
-        // estreita) 'top' continua sendo o melhor enquadramento.
-        + '@media (min-width:769px){#hero .hero-img{object-position:center !important}}'
+        // As regras abaixo só valem para o hero ANTIGO (foto de fundo ocupando
+        // a tela toda). No hero novo de duas colunas a foto já aparece inteira
+        // na metade direita, e forçar max-width/padding/object-position nele
+        // quebraria o layout — por isso ficam atrás de heroDuasColunas.
+        + (heroDuasColunas
+            ? ''
+            : '#hero .hero-content{padding-left:6vw !important;max-width:680px !important}'
+              // Fotos verticais esticadas numa tela larga enquadram só o teto e
+              // jogam as pessoas para fora: no desktop centraliza.
+              + '@media (min-width:769px){#hero .hero-img{object-position:center !important}}')
       : ''
     const fix = `<style id="bethel-fix">${headerRule}${headerLimpo}${alturaHeader}header img{height:${logoHeight}px !important;width:auto !important}footer img{height:${logoHeight}px !important;width:auto !important}.service-icon,.service-card .icon,.service-card .card-icon,.servico-icon{display:none !important}a[href*="wa.me"] svg,a[href*="wa.me"] svg *{pointer-events:none !important}#espaco img{aspect-ratio:auto !important;height:auto !important;object-fit:contain !important}#servicos img,.service-card img{object-fit:contain !important;height:180px !important;width:100% !important;background:#f7f7f7 !important;padding:8px !important}#servicos,#servicos *{text-align:center !important}.btn-cta{display:block !important;width:fit-content !important;max-width:100% !important;margin-left:auto !important;margin-right:auto !important}${RESULTADOS_CAROUSEL_CSS}</style>`
     html = html.replace('</head>', `${fix}</head>`)

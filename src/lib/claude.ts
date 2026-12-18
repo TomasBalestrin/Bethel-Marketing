@@ -281,12 +281,24 @@ ESTRUTURA OBRIGATÓRIA (nesta ordem):
 O header deve conter EXATAMENTE os elementos acima — nenhum elemento a mais.
 ESTILO DO HEADER (obrigatório, vale em MOBILE e DESKTOP igualmente): o <header> é TRANSPARENTE sobre a foto do hero, para a logo aparecer integrada à imagem, sem nenhuma barra atrás dela. Use EXATAMENTE: header{position:fixed;top:0;left:0;right:0;z-index:50;background:linear-gradient(to bottom,rgba(0,0,0,0.65),transparent);padding:22px 0;transition:background .3s,padding .3s} PROIBIDO no header: position:sticky, background de cor sólida, box-shadow, border-bottom. Qualquer um deles cria a barra que tapa a logo. OBRIGATÓRIO incluir no final do body este script, que dá fundo ao header só DEPOIS de rolar: <script>(function(){var h=document.querySelector('header');function f(){h.classList.toggle('scrolled',window.scrollY>60)}f();window.addEventListener('scroll',f,{passive:true})})()</script> e a regra header.scrolled{background:${headerBg};padding:14px 0}. A classe .scrolled é obrigatória: sem ela o sistema não reconhece o padrão e volta a pintar a barra. Os links do <nav>, o nome e o ícone do menu devem ser claros (#ffffff) para contrastar com a foto escurecida pelo overlay.
 2. <section id="hero"> — ${data.heroFotoUrl
-  ? `LAYOUT COM FOTO DE FUNDO (igual em mobile e desktop, muda só a escala):
+  ? `O hero tem DOIS layouts distintos. Escreva o CSS mobile-first: as regras base valem no MOBILE, e o bloco @media (min-width:769px) troca para o layout de desktop.
+
+  === MOBILE (regras base, valem até 768px) — foto de fundo com texto por cima ===
   section#hero { position:relative; min-height:100svh; overflow:hidden; padding:0; display:flex; align-items:flex-end }
-  A foto é o FUNDO da seção inteira (nunca um elemento ao lado do texto): .hero-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; border-radius:0 }
-  OBRIGATÓRIO: no desktop a foto DEVE usar object-position:center. Muitas fotos são verticais (retrato) e, numa tela larga, 'top' enquadra só teto/parede e joga as pessoas para fora da área visível. Use 'top center' APENAS dentro de @media (max-width:768px), onde a tela é alta e estreita.
+  A foto é o FUNDO da seção inteira: .hero-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top center; border-radius:0 }
   Overlay em gradiente por cima da foto, para o texto ficar legível e a seção emendar na cor escura: .hero-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 45%, var(--escuro) 100%) }
-  O texto fica sobre a foto, na metade inferior, ENCOSTADO À ESQUERDA (não centralizado): .hero-content { position:relative; z-index:2; width:100%; max-width:680px; margin:0; margin-right:auto; padding:0 24px 64px 6vw; text-align:left; color:var(--claro) } ATENÇÃO: NÃO use margin:0 auto no .hero-content, isso centralizaria o bloco. O texto começa na lateral esquerda da tela em todas as larguras.
+  O texto fica sobre a foto, na metade inferior, ENCOSTADO À ESQUERDA: .hero-content { position:relative; z-index:2; width:100%; max-width:680px; margin:0; margin-right:auto; padding:0 24px 64px 6vw; text-align:left; color:var(--claro) } NÃO use margin:0 auto, isso centralizaria o bloco.
+
+  === DESKTOP (dentro de @media (min-width:769px)) — DUAS COLUNAS: TEXTO À ESQUERDA, FOTO À DIREITA ===
+  OBRIGATÓRIO. A foto deixa de ser fundo e passa a ocupar a METADE DIREITA da tela, lado a lado com o texto. Motivo: as fotos costumam ser verticais (retrato) e, esticadas numa tela larga, cortam rostos e deixam partes importantes de fora. Em duas colunas a foto aparece inteira e bem enquadrada.
+  Use EXATAMENTE esta estrutura de regras dentro do @media (min-width:769px):
+  #hero { display:grid; grid-template-columns:1fr 1fr; align-items:center; min-height:100svh; background:var(--escuro) }
+  #hero .hero-img { position:relative; inset:auto; grid-column:2; width:100%; height:100svh; object-fit:cover; object-position:center }
+  #hero .hero-overlay { display:none }
+  #hero .hero-content { grid-column:1; grid-row:1; max-width:none; width:100%; padding:140px 6vw 80px 6vw; margin:0 }
+  ATENÇÃO (ordem das colunas): o .hero-content precisa ficar na COLUNA 1 (esquerda) e a .hero-img na COLUNA 2 (direita), mesmo que no HTML a imagem venha antes do texto — por isso as regras grid-column acima são obrigatórias.
+  O padding-top de 140px no .hero-content é OBRIGATÓRIO: o header é fixo e transparente, e sem esse espaço a headline fica POR BAIXO DA LOGO. O texto precisa começar ABAIXO da logo do header.
+  Como a foto não é mais fundo no desktop, o texto fica sobre a cor var(--escuro) — garanta que a headline, a subheadline e o eyebrow permaneçam claros e legíveis.
   URL da foto: ${data.heroFotoUrl}`
   : 'Sem foto: a seção é fundo var(--escuro) sólido, min-height:88svh, conteúdo centralizado. A headline deve ser o PRIMEIRO elemento visível da seção.'}
 
@@ -348,10 +360,10 @@ PALETA (dois tons profundos + dourado):
 - Seções escuras e claras alternam. Hero sempre escuro.
 
 HERO (tela cheia com foto de fundo):
-${data.heroFotoUrl ? `- A foto ${'${data.heroFotoUrl}'} é FUNDO da seção inteira, não um elemento ao lado: position absolute; inset 0; width 100%; height 100%; object-fit cover; object-position center (e apenas no mobile, @media (max-width:768px), object-position top center).
+${data.heroFotoUrl ? `- MOBILE (regras base, até 768px): a foto ${'${data.heroFotoUrl}'} é FUNDO da seção inteira: position absolute; inset 0; width 100%; height 100%; object-fit cover; object-position top center.
 - Sobre ela, um overlay em gradiente para o texto ficar legível: position absolute; inset 0; background linear-gradient(to bottom, rgba(0,0,0,.25) 0%, rgba(0,0,0,.55) 45%, var(--escuro) 100%).
-- O conteúdo (eyebrow, h1, subtítulo, chips, botão) fica em z-index 2, alinhado à ESQUERDA, na metade inferior da seção, com padding 0 24px 64px. No desktop, limite o texto a max-width 680px.
-- A seção tem min-height 100svh; display flex; align-items flex-end.` : `- Sem foto: a seção é fundo var(--escuro) sólido, min-height 88svh, conteúdo centralizado.`}
+- No mobile o conteúdo (eyebrow, h1, subtítulo, botão) fica em z-index 2, alinhado à ESQUERDA, na metade inferior da seção, com padding 0 24px 64px. A seção tem min-height 100svh; display flex; align-items flex-end.
+- DESKTOP (@media (min-width:769px)): vira DUAS COLUNAS — texto à ESQUERDA (grid-column 1) e foto à DIREITA (grid-column 2), conforme as regras obrigatórias já especificadas na seção 2. O overlay some (display none) e o .hero-content recebe padding-top 140px para a headline não ficar por baixo da logo do header fixo.` : `- Sem foto: a seção é fundo var(--escuro) sólido, min-height 88svh, conteúdo centralizado.`}
 - Headline: 'Playfair Display'; font-size clamp(40px, 8vw, 86px); line-height 1.08; font-weight 400; color var(--claro).
 - Subtítulo: Inter; 17px; line-height 1.7; color rgba(255,255,255,.72); max-width 60ch.
 
